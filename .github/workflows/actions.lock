@@ -19,7 +19,7 @@ workflows:
         - 'jdx/mise-action@v5.6.0'
     '.github/workflows/scaffold-drift.yml':
         - 'actions/checkout@v7.0.1'
-        - 'anthropics/claude-code-action@v1.0.296'
+        - 'anthropics/claude-code-action@v1.0.297'
     '.github/workflows/spec.yml':
         - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.6.0'
@@ -29,9 +29,9 @@ dependencies:
         commit: 'sha1-3d3c42e5aac5ba805825da76410c181273ba90b1'
         owner_id: 44036562
         repo_id: 197814629
-    'anthropics/claude-code-action@v1.0.296':
-        ref: 'v1.0.296'
-        commit: 'sha1-d305b0f28abc435c6c13fb5a49abec683fbfc74f'
+    'anthropics/claude-code-action@v1.0.297':
+        ref: 'v1.0.297'
+        commit: 'sha1-a052a3efa871868d76f33efdaf97d0a367b6798d'
         owner_id: 76263028
         repo_id: 986421638
         uses:
