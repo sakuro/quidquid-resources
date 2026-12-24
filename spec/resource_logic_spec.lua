@@ -77,6 +77,18 @@ describe("ResourceLogic", function()
       assert.are.equal("[planet=nauvis] (-137, -330)", text)
     end)
 
+    it("puts the arrow directly before the distance", function()
+      local text = ResourceLogic.secondary_text("[planet=nauvis]", { x = -137.5, y = -330.1 }, 1234, "up-left-arrow")
+
+      assert.are.equal("[planet=nauvis] (-138, -331) [virtual-signal=up-left-arrow] <1234>m", text)
+    end)
+
+    it("ignores the arrow when there is no distance", function()
+      local text = ResourceLogic.secondary_text("[planet=nauvis]", { x = -137.5, y = -330.1 }, nil, "up-left-arrow")
+
+      assert.are.equal("[planet=nauvis] (-138, -331)", text)
+    end)
+
     it("appends the distance in metres when given one", function()
       local text = ResourceLogic.secondary_text("[planet=nauvis]", { x = -137.5, y = -330.1 }, 1234)
 
@@ -97,6 +109,45 @@ describe("ResourceLogic", function()
     it("returns a plain string with a distance and without", function()
       assert.are.equal("string", type(ResourceLogic.secondary_text("[planet=nauvis]", { x = 0, y = 0 })))
       assert.are.equal("string", type(ResourceLogic.secondary_text("[planet=nauvis]", { x = 0, y = 0 }, 500)))
+    end)
+  end)
+
+  describe(".direction_signal", function()
+    -- Offsets are (dx, dy) of patch minus player; y grows downward, so dy < 0 is up.
+    local cases = {
+      { "up-arrow", 0, -10 },
+      { "up-right-arrow", 10, -10 },
+      { "right-arrow", 10, 0 },
+      { "down-right-arrow", 10, 10 },
+      { "down-arrow", 0, 10 },
+      { "down-left-arrow", -10, 10 },
+      { "left-arrow", -10, 0 },
+      { "up-left-arrow", -10, -10 },
+    }
+    for _, case in ipairs(cases) do
+      local name, dx, dy = table.unpack(case)
+      it(("points %s for the offset (%d, %d)"):format(name, dx, dy), function()
+        assert.are.equal(name, ResourceLogic.direction_signal(dx, dy))
+      end)
+    end
+
+    -- Sector edges are at 22.5 degrees from each arrow's own direction; the tangent of
+    -- 22.5 degrees is about 0.4142, so the offsets (0.41, -1) and (0.42, -1) sit just
+    -- inside and just outside the up sector.
+    it("keeps an offset just inside the 22.5 degree edge in the same sector", function()
+      assert.are.equal("up-arrow", ResourceLogic.direction_signal(0.41, -1))
+      assert.are.equal("up-arrow", ResourceLogic.direction_signal(-0.41, -1))
+    end)
+
+    it("switches sector just past the 22.5 degree edge", function()
+      assert.are.equal("up-right-arrow", ResourceLogic.direction_signal(0.42, -1))
+      assert.are.equal("up-left-arrow", ResourceLogic.direction_signal(-0.42, -1))
+      assert.are.equal("right-arrow", ResourceLogic.direction_signal(1, -0.41))
+      assert.are.equal("up-right-arrow", ResourceLogic.direction_signal(1, -0.42))
+    end)
+
+    it("returns nil when there is no offset", function()
+      assert.is_nil(ResourceLogic.direction_signal(0, 0))
     end)
   end)
 
@@ -397,8 +448,8 @@ describe("ResourceLogic", function()
       )
 
       -- The copper-ore fixture's anchor is { x = -5, y = -5 }: 3 tiles west of the
-      -- player and 4 north, so exactly 5 away.
-      assert.are.equal("[planet=nauvis] (-5, -5) <5>m", candidates[1].secondary_text)
+      -- player and 4 north, so exactly 5 away, up and to the left.
+      assert.are.equal("[planet=nauvis] (-5, -5) [virtual-signal=up-left-arrow] <5>m", candidates[1].secondary_text)
     end)
 
     it("floors a fractional distance to whole metres", function()
@@ -416,7 +467,7 @@ describe("ResourceLogic", function()
       -- Two tiles diagonally from the copper-ore anchor, so sqrt(8) = 2.828: floored it
       -- is 2, rounded it would be 3. The suffixed mock rejects a non-integer, so this
       -- also fails outright if the floor is dropped rather than quietly truncating.
-      assert.are.equal("[planet=nauvis] (-5, -5) <2>m", candidates[1].secondary_text)
+      assert.are.equal("[planet=nauvis] (-5, -5) [virtual-signal=up-left-arrow] <2>m", candidates[1].secondary_text)
     end)
 
     it("shows a zero distance for a patch the player is standing on", function()
@@ -433,6 +484,21 @@ describe("ResourceLogic", function()
 
       -- Zero is a distance, not the absence of one. Pinned down so a later
       -- `distance == 0` special case cannot drop the figure for the patch underfoot.
+      assert.are.equal("[planet=nauvis] (-5, -5) <0>m", candidates[1].secondary_text)
+    end)
+
+    it("leaves out the arrow when a sub-metre offset floors to zero", function()
+      local player_location = { surface_index = 1, position = { x = -5.4, y = -5 } }
+      local candidates = ResourceLogic.build_candidates(
+        "copper",
+        clusters,
+        translated,
+        localised_names,
+        { [1] = "[planet=nauvis]" },
+        nil,
+        player_location
+      )
+
       assert.are.equal("[planet=nauvis] (-5, -5) <0>m", candidates[1].secondary_text)
     end)
 
@@ -479,7 +545,10 @@ describe("ResourceLogic", function()
 
       -- The 3-4-5 triple scaled by 100000, so the result is exactly 500000 and any
       -- precision loss shows up as an off-by-one.
-      assert.are.equal("[planet=nauvis] (300000, 400000) <500000>m", candidates[1].secondary_text)
+      assert.are.equal(
+        "[planet=nauvis] (300000, 400000) [virtual-signal=down-right-arrow] <500000>m",
+        candidates[1].secondary_text
+      )
     end)
   end)
 

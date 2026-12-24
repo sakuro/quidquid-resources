@@ -29,23 +29,57 @@ local function richest_chunk_anchor(chunks)
 end
 
 -- The point measured to is the caller's `position`, the richest-chunk anchor the second
--- line already prints, so the distance and the coordinates agree. That follows from
--- reusing the position already in hand rather than from weighing it against the patch's
--- nearest edge; the game's own pin measures the latter, so a pin reads lower on the
--- same patch.
+-- line already prints, so the distance, the arrow and the coordinates agree. That
+-- follows from reusing the position already in hand rather than from weighing it
+-- against the patch's nearest edge; the game's own pin measures the latter, so a pin
+-- reads lower on the same patch.
 --
--- nil rather than a number for a patch on another surface: a straight line between two
--- surfaces is not a distance anyone can walk, so the second line shows the coordinates
--- alone there. The floor is this function's half of a contract, not a guard: the
--- `distance` parameter it feeds is documented as whole metres, so a float truncated
--- later inside `suffixed` would make that documentation a lie.
-local function distance_to(player_location, surface_index, position)
+-- nil rather than an offset for a patch on another surface: a straight line between two
+-- surfaces is neither a distance nor a direction anyone can walk, so the second line
+-- shows the coordinates alone there.
+local function offset_from_player(player_location, surface_index, position)
   if player_location == nil or player_location.surface_index ~= surface_index then
     return nil
   end
-  local dx = position.x - player_location.position.x
-  local dy = position.y - player_location.position.y
+  return position.x - player_location.position.x, position.y - player_location.position.y
+end
+
+-- The floor is this function's half of a contract, not a guard: the `distance`
+-- parameter of `secondary_text` is documented as whole metres, so a float truncated
+-- later inside `suffixed` would make that documentation a lie.
+local function floored_distance(dx, dy)
   return math.floor(math.sqrt(dx * dx + dy * dy))
+end
+
+-- Clockwise from up, in 45 degree steps. Zero-based so the index is the sector number
+-- `direction_signal` computes, with no offset to add.
+local DIRECTION_SIGNALS = {
+  [0] = "up-arrow",
+  [1] = "up-right-arrow",
+  [2] = "right-arrow",
+  [3] = "down-right-arrow",
+  [4] = "down-arrow",
+  [5] = "down-left-arrow",
+  [6] = "left-arrow",
+  [7] = "up-left-arrow",
+}
+
+--- The virtual signal of the arrow pointing from the player towards a patch.
+---
+--- Each of the eight arrows owns a 45 degree sector centred on its own direction, so
+--- the boundaries sit 22.5 degrees either side. Factorio's y axis grows downward, so
+--- a negative `dy` is up on screen. A boundary angle falls into the sector clockwise
+--- of it.
+---@param dx number  patch x minus player x
+---@param dy number  patch y minus player y
+---@return string|nil  a base game virtual-signal name such as "up-left-arrow"; nil
+--- when both offsets are zero, where no direction exists
+function ResourceLogic.direction_signal(dx, dy)
+  if dx == 0 and dy == 0 then
+    return nil
+  end
+  local degrees = math.deg(math.atan2(dx, -dy))
+  return DIRECTION_SIGNALS[math.floor((degrees + 22.5) / 45) % 8]
 end
 
 --- A patch's own second line: where it is, not what it's called.
@@ -76,14 +110,18 @@ end
 ---@param distance number|nil  whole metres from the player, already floored by the
 --- caller; nil for a patch the player cannot walk to, which leaves the line at the
 --- coordinates
+---@param direction_signal string|nil  virtual-signal name of the arrow to put before the
+--- distance, from `.direction_signal`; nil leaves the distance without an arrow, as for
+--- a patch the player stands on. Ignored when `distance` is nil
 ---@return string  the surface token, the floored coordinates and, given a distance,
---- that distance in metres
-function ResourceLogic.secondary_text(surface_token, position, distance)
+--- that distance in metres, preceded by the arrow when there is one
+function ResourceLogic.secondary_text(surface_token, position, distance, direction_signal)
   local text = ("%s (%d, %d)"):format(surface_token, math.floor(position.x), math.floor(position.y))
   if distance == nil then
     return text
   end
-  return text .. " " .. api.number_format.suffixed(distance) .. "m"
+  local arrow = direction_signal and ("[virtual-signal=%s] "):format(direction_signal) or ""
+  return text .. " " .. arrow .. api.number_format.suffixed(distance) .. "m"
 end
 
 --- Splices the occupied marker onto a candidate's name-line label.
@@ -175,6 +213,16 @@ function ResourceLogic.build_candidates(
     })
     if match ~= nil then
       local position = richest_chunk_anchor(cluster.chunks)
+      local distance, arrow
+      local dx, dy = offset_from_player(player_location, cluster.surface_index, position)
+      if dx ~= nil then
+        distance = floored_distance(dx, dy)
+        -- A sub-metre offset floors to the "0m" a player standing on the patch sees, and
+        -- an arrow beside "0m" would point somewhere the figure says is not there.
+        if distance > 0 then
+          arrow = ResourceLogic.direction_signal(dx, dy)
+        end
+      end
       local surface_token = surface_tokens[cluster.surface_index] or tostring(cluster.surface_index)
       local amount_text = api.number_format.suffixed(cluster.amount)
       -- The amount goes after the name, in both cases: appended directly when
@@ -199,11 +247,7 @@ function ResourceLogic.build_candidates(
         icon = "entity/" .. cluster.resource_name,
         search_display_name = search_display_name,
         occupied_marker = occupied_marker,
-        secondary_text = ResourceLogic.secondary_text(
-          surface_token,
-          position,
-          distance_to(player_location, cluster.surface_index, position)
-        ),
+        secondary_text = ResourceLogic.secondary_text(surface_token, position, distance, arrow),
         search_display_ranges = match.display_ranges,
         search_score = match.score,
       })
