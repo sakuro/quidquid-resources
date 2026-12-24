@@ -1,4 +1,8 @@
 ---------------------------------------------------------------------------------------------------
+Version: Unreleased
+  Minor Features:
+    - Resource search results show an arrow before the distance, pointing from your character towards the patch
+---------------------------------------------------------------------------------------------------
 Version: 0.7.0
 Date: 2026-10-08
   Minor Features:

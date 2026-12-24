@@ -22,7 +22,7 @@ A patch that already has a mining drill working it is marked on the same line, r
 
 The remaining amount is updated as resource entities are exhausted, so it lags behind the drills. For infinite resources such as crude oil, it can stay at the value from when the patch was charted.
 
-The muted line under the name carries the patch's surface and the coordinates a left click lands on, plus the distance from the character when the patch is on the same surface.
+The muted line under the name carries the patch's surface and the coordinates a left click lands on, plus the distance from the character, preceded by an arrow pointing towards the patch, when the patch is on the same surface.
 
 Pinning a patch uses the game's own map-pin system, which keeps the amount up to date, so the list is for choosing a patch and the pin is for watching one.
 
