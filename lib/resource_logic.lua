@@ -51,16 +51,17 @@ local function floored_distance(dx, dy)
   return math.floor(math.sqrt(dx * dx + dy * dy))
 end
 
--- Clockwise from up, in 45 degree steps. Index 0 is the sector centred on straight up.
+-- Clockwise from up, in 45 degree steps. Zero-based so the index is the sector number
+-- `direction_signal` computes, with no offset to add.
 local DIRECTION_SIGNALS = {
   [0] = "up-arrow",
-  "up-right-arrow",
-  "right-arrow",
-  "down-right-arrow",
-  "down-arrow",
-  "down-left-arrow",
-  "left-arrow",
-  "up-left-arrow",
+  [1] = "up-right-arrow",
+  [2] = "right-arrow",
+  [3] = "down-right-arrow",
+  [4] = "down-arrow",
+  [5] = "down-left-arrow",
+  [6] = "left-arrow",
+  [7] = "up-left-arrow",
 }
 
 --- The virtual signal of the arrow pointing from the player towards a patch.
